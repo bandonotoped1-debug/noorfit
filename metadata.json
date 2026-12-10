@@ -1,0 +1,6 @@
+{
+  "name": "NoorFit",
+  "description": "Tracker kesehatan Muslim elegan & futuristik dengan kalkulator BMI/BMR/lemak tubuh, pelacak hidrasi harian, rencana nutrisi & olahraga, serta panduan hidup sehat Islami terkurasi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

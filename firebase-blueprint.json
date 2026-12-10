@@ -1,0 +1,117 @@
+{
+  "entities": {
+    "UserHealthProfile": {
+      "title": "UserHealthProfile",
+      "description": "Muslim wellness user profile, body measurements, prayer city coordinates, hydration goal, fasting mode, and UI transition preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "gender": { "type": "string", "enum": ["MALE", "FEMALE"] },
+        "age": { "type": "integer", "description": "User age in years" },
+        "heightCm": { "type": "number", "description": "Height in centimeters" },
+        "weightKg": { "type": "number", "description": "Weight in kilograms" },
+        "neckCm": { "type": "number", "description": "Neck circumference in cm" },
+        "waistCm": { "type": "number", "description": "Waist circumference in cm" },
+        "hipCm": { "type": "number", "description": "Hip circumference in cm" },
+        "activityLevel": { "type": "string", "enum": ["SEDENTARY", "LIGHT", "MODERATE", "ACTIVE", "ATHLETE"] },
+        "fitnessGoal": { "type": "string", "enum": ["CUTTING", "MAINTENANCE", "BULKING"] },
+        "cityName": { "type": "string", "description": "Selected prayer calculation city" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "dailyWaterTargetMl": { "type": "integer", "description": "Daily hydration goal in ml" },
+        "fastingActive": { "type": "boolean" },
+        "fastingType": { "type": "string", "enum": ["NONE", "SENIN_KAMIS", "AYYAMUL_BIDH", "DAUD", "RAMADHAN", "QADHA"] },
+        "remindersEnabled": { "type": "boolean" },
+        "transitionStyle": { "type": "string", "enum": ["SPRING_FLOW", "LUMINOUS_FADE", "CRISP"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId", "displayName", "gender", "age", "heightCm", "weightKg",
+        "neckCm", "waistCm", "hipCm", "activityLevel", "fitnessGoal",
+        "cityName", "latitude", "longitude", "dailyWaterTargetMl",
+        "fastingActive", "fastingType", "remindersEnabled", "transitionStyle",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "HydrationLog": {
+      "title": "HydrationLog",
+      "description": "Individual water intake log synced to prayer and Sahur/Iftar windows.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string", "description": "YYYY-MM-DD local date key" },
+        "amountMl": { "type": "integer" },
+        "prayerWindow": { "type": "string", "enum": ["SAHUR", "SUBUH", "DHUHA", "DZUHUR", "ASHAR", "MAGHRIB_IFTAR", "ISYA", "MALAM"] },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "amountMl", "prayerWindow", "createdAt", "updatedAt"]
+    },
+    "HealthMetricSnapshot": {
+      "title": "HealthMetricSnapshot",
+      "description": "Saved calculation snapshot for BMI, BMR, TDEE, Body Fat %, Ideal Weight, and WHtR.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bmi": { "type": "number" },
+        "bmr": { "type": "number" },
+        "tdee": { "type": "number" },
+        "bodyFatPercent": { "type": "number" },
+        "idealWeightKg": { "type": "number" },
+        "waistToHeightRatio": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "bmi", "bmr", "tdee", "bodyFatPercent",
+        "idealWeightKg", "waistToHeightRatio", "weightKg",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "DailyWellnessLog": {
+      "title": "DailyWellnessLog",
+      "description": "Daily nutrition, workout, fasting, and Sunnah checklist progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "fastingType": { "type": "string", "enum": ["NONE", "SENIN_KAMIS", "AYYAMUL_BIDH", "DAUD", "RAMADHAN", "QADHA"] },
+        "fastingCompleted": { "type": "boolean" },
+        "completedMeals": { "type": "array" },
+        "completedWorkoutIds": { "type": "array" },
+        "completedSunnahIds": { "type": "array" },
+        "caloriesConsumed": { "type": "integer" },
+        "workoutMinutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "dateKey", "fastingType", "fastingCompleted",
+        "completedMeals", "completedWorkoutIds", "completedSunnahIds",
+        "caloriesConsumed", "workoutMinutes", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserHealthProfile" },
+      "description": "User wellness profile and preferences"
+    },
+    "/users/{userId}/hydrationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/HydrationLog" },
+      "description": "User hydration intake logs"
+    },
+    "/users/{userId}/metricSnapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/HealthMetricSnapshot" },
+      "description": "Saved body composition and metabolic calculator snapshots"
+    },
+    "/users/{userId}/dailyLogs/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyWellnessLog" },
+      "description": "Daily fasting, nutrition, workout, and Sunnah habit progress"
+    }
+  }
+}

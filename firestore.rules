@@ -1,0 +1,227 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidFastingType(val) {
+      return val is string && val in ['NONE', 'SENIN_KAMIS', 'AYYAMUL_BIDH', 'DAUD', 'RAMADHAN', 'QADHA'];
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.gender is string && data.gender in ['MALE', 'FEMALE'] &&
+             data.age is int && data.age >= 10 && data.age <= 120 &&
+             data.heightCm is number && data.heightCm >= 100 && data.heightCm <= 250 &&
+             data.weightKg is number && data.weightKg >= 25 && data.weightKg <= 300 &&
+             data.neckCm is number && data.neckCm >= 20 && data.neckCm <= 70 &&
+             data.waistCm is number && data.waistCm >= 40 && data.waistCm <= 200 &&
+             data.hipCm is number && data.hipCm >= 50 && data.hipCm <= 200 &&
+             data.activityLevel is string && data.activityLevel in ['SEDENTARY', 'LIGHT', 'MODERATE', 'ACTIVE', 'ATHLETE'] &&
+             data.fitnessGoal is string && data.fitnessGoal in ['CUTTING', 'MAINTENANCE', 'BULKING'] &&
+             data.cityName is string && data.cityName.size() >= 1 && data.cityName.size() <= 60 &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             data.dailyWaterTargetMl is int && data.dailyWaterTargetMl >= 1000 && data.dailyWaterTargetMl <= 6000 &&
+             data.fastingActive is bool &&
+             isValidFastingType(data.fastingType) &&
+             data.remindersEnabled is bool &&
+             data.transitionStyle is string && data.transitionStyle in ['SPRING_FLOW', 'LUMINOUS_FADE', 'CRISP'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidHydrationLog(data, userId) {
+      return data.userId == userId &&
+             data.userId == request.auth.uid &&
+             isValidDateKey(data.dateKey) &&
+             data.amountMl is int && data.amountMl >= 50 && data.amountMl <= 2500 &&
+             data.prayerWindow is string && data.prayerWindow in ['SAHUR', 'SUBUH', 'DHUHA', 'DZUHUR', 'ASHAR', 'MAGHRIB_IFTAR', 'ISYA', 'MALAM'] &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 120)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMetricSnapshot(data, userId) {
+      return data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.bmi is number && data.bmi >= 5 && data.bmi <= 80 &&
+             data.bmr is number && data.bmr >= 500 && data.bmr <= 6000 &&
+             data.tdee is number && data.tdee >= 600 && data.tdee <= 8000 &&
+             data.bodyFatPercent is number && data.bodyFatPercent >= 2 && data.bodyFatPercent <= 70 &&
+             data.idealWeightKg is number && data.idealWeightKg >= 25 && data.idealWeightKg <= 200 &&
+             data.waistToHeightRatio is number && data.waistToHeightRatio >= 0.2 && data.waistToHeightRatio <= 1.5 &&
+             data.weightKg is number && data.weightKg >= 25 && data.weightKg <= 300 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDailyLog(data, userId, dateKey) {
+      return data.userId == userId &&
+             data.userId == request.auth.uid &&
+             isValidDateKey(data.dateKey) &&
+             data.dateKey == dateKey &&
+             isValidFastingType(data.fastingType) &&
+             data.fastingCompleted is bool &&
+             data.completedMeals is list && data.completedMeals.size() <= 10 &&
+             (data.completedMeals.size() == 0 || data.completedMeals[0] is string) &&
+             data.completedWorkoutIds is list && data.completedWorkoutIds.size() <= 15 &&
+             (data.completedWorkoutIds.size() == 0 || data.completedWorkoutIds[0] is string) &&
+             data.completedSunnahIds is list && data.completedSunnahIds.size() <= 20 &&
+             (data.completedSunnahIds.size() == 0 || data.completedSunnahIds[0] is string) &&
+             data.caloriesConsumed is int && data.caloriesConsumed >= 0 && data.caloriesConsumed <= 10000 &&
+             data.workoutMinutes is int && data.workoutMinutes >= 0 && data.workoutMinutes <= 600 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'gender', 'age', 'heightCm', 'weightKg',
+                         'neckCm', 'waistCm', 'hipCm', 'activityLevel', 'fitnessGoal',
+                         'cityName', 'latitude', 'longitude', 'dailyWaterTargetMl',
+                         'fastingActive', 'fastingType', 'remindersEnabled', 'transitionStyle',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'gender', 'age', 'heightCm', 'weightKg',
+                         'neckCm', 'waistCm', 'hipCm', 'activityLevel', 'fitnessGoal',
+                         'cityName', 'latitude', 'longitude', 'dailyWaterTargetMl',
+                         'fastingActive', 'fastingType', 'remindersEnabled', 'transitionStyle',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'gender', 'age', 'heightCm', 'weightKg',
+                         'neckCm', 'waistCm', 'hipCm', 'activityLevel', 'fitnessGoal',
+                         'cityName', 'latitude', 'longitude', 'dailyWaterTargetMl',
+                         'fastingActive', 'fastingType', 'remindersEnabled', 'transitionStyle',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Subcollection: Hydration Logs
+      match /hydrationLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(logId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'dateKey', 'amountMl', 'prayerWindow', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'dateKey', 'amountMl', 'prayerWindow', 'note', 'createdAt', 'updatedAt']) &&
+                         isValidHydrationLog(incoming(), userId);
+
+        allow update: if isValidId(userId) && isValidId(logId) &&
+                         isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidHydrationLog(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'amountMl', 'prayerWindow', 'note', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+
+      // Subcollection: Health Metric Snapshots
+      match /metricSnapshots/{snapshotId} {
+        allow get: if isValidId(userId) && isValidId(snapshotId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(snapshotId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'bmi', 'bmr', 'tdee', 'bodyFatPercent',
+                           'idealWeightKg', 'waistToHeightRatio', 'weightKg',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'bmi', 'bmr', 'tdee', 'bodyFatPercent',
+                           'idealWeightKg', 'waistToHeightRatio', 'weightKg',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMetricSnapshot(incoming(), userId);
+
+        allow update: if false; // Snapshots are immutable audit records
+        allow delete: if isValidId(userId) && isValidId(snapshotId) && isOwner(userId);
+      }
+
+      // Subcollection: Daily Wellness Logs (Fasting, Meals, Workouts, Sunnah)
+      match /dailyLogs/{dateKey} {
+        allow get: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidDateKey(dateKey) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateKey', 'fastingType', 'fastingCompleted',
+                           'completedMeals', 'completedWorkoutIds', 'completedSunnahIds',
+                           'caloriesConsumed', 'workoutMinutes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateKey', 'fastingType', 'fastingCompleted',
+                           'completedMeals', 'completedWorkoutIds', 'completedSunnahIds',
+                           'caloriesConsumed', 'workoutMinutes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidDailyLog(incoming(), userId, dateKey);
+
+        allow update: if isValidId(userId) && isValidDateKey(dateKey) &&
+                         isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().dateKey == existing().dateKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidDailyLog(incoming(), userId, dateKey) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'fastingType', 'fastingCompleted', 'completedMeals',
+                           'completedWorkoutIds', 'completedSunnahIds',
+                           'caloriesConsumed', 'workoutMinutes', 'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(userId) && isValidDateKey(dateKey) && isOwner(userId);
+      }
+    }
+  }
+}
